@@ -1,0 +1,104 @@
+<#
+  startup.ps1
+  Run at the beginning of a work session:
+    0. Verify/install the "openspec" CLI and the "grill-me" skill (mattpocock-skills plugin).
+    1. Pull the repo, then print README.md / LOG.md / TODO.md / HANDOVER.md.
+  Usage:  .\startup.ps1
+#>
+
+$ErrorActionPreference = 'Stop'
+Set-Location $PSScriptRoot
+
+function Write-Section($title) {
+    Write-Host ""
+    Write-Host "==== $title ====" -ForegroundColor Cyan
+}
+
+# ---------------------------------------------------------------------------
+# 0. Verify tooling
+# ---------------------------------------------------------------------------
+Write-Section "0. Checking required tools"
+
+# openspec (npm package @fission-ai/openspec)
+$openspecCmd = Get-Command openspec -ErrorAction SilentlyContinue
+if (-not $openspecCmd) {
+    Write-Host "openspec not found. Installing @fission-ai/openspec globally..." -ForegroundColor Yellow
+    $npmCmd = Get-Command npm -ErrorAction SilentlyContinue
+    if ($npmCmd) {
+        npm install -g @fission-ai/openspec@latest
+        $openspecCmd = Get-Command openspec -ErrorAction SilentlyContinue
+        if ($openspecCmd) {
+            Write-Host "openspec installed: $($openspecCmd.Source)" -ForegroundColor Green
+        } else {
+            Write-Host "WARNING: openspec install ran but the command still isn't on PATH. You may need a new shell." -ForegroundColor Red
+        }
+    } else {
+        Write-Host "WARNING: npm not found on PATH. Install Node.js, then run: npm install -g @fission-ai/openspec@latest" -ForegroundColor Red
+    }
+} else {
+    Write-Host "openspec: OK ($($openspecCmd.Source))" -ForegroundColor Green
+}
+
+# grill-me skill (part of the mattpocock-skills Claude Code plugin)
+$claudeCmd = Get-Command claude -ErrorAction SilentlyContinue
+if ($claudeCmd) {
+    $pluginList = claude plugin list 2>&1 | Out-String
+    if ($pluginList -notmatch 'mattpocock-skills') {
+        Write-Host "grill-me skill not found. Installing mattpocock-skills plugin..." -ForegroundColor Yellow
+        claude plugin marketplace add mattpocock/skills
+        claude plugin install mattpocock-skills@mattpocock
+    } else {
+        Write-Host "grill-me (mattpocock-skills): OK" -ForegroundColor Green
+    }
+} else {
+    Write-Host "WARNING: 'claude' CLI not found on PATH - cannot verify/install the grill-me skill automatically." -ForegroundColor Red
+    Write-Host "  From inside Claude Code, run:" -ForegroundColor Red
+    Write-Host "    /plugin marketplace add mattpocock/skills" -ForegroundColor Red
+    Write-Host "    /plugin install mattpocock-skills@mattpocock" -ForegroundColor Red
+}
+
+# ---------------------------------------------------------------------------
+# 1. Pull the repo
+# ---------------------------------------------------------------------------
+Write-Section "1. Pulling repo"
+
+$branch = git branch --show-current
+$remoteHeads = git ls-remote --heads origin 2>&1
+
+if ([string]::IsNullOrWhiteSpace($remoteHeads)) {
+    Write-Host "Remote 'origin' has no commits yet on any branch - nothing to pull (first run)." -ForegroundColor Yellow
+} else {
+    try {
+        git pull origin $branch
+    } catch {
+        Write-Host "WARNING: git pull failed: $_" -ForegroundColor Red
+    }
+}
+
+# ---------------------------------------------------------------------------
+# Scaffold tracking files if missing, then print them
+# ---------------------------------------------------------------------------
+Write-Section "Reading project files"
+
+$today = Get-Date -Format 'yyyy-MM-dd'
+
+$files = @{
+    'README.md'   = "# Project`n`nTODO: describe this project.`n"
+    'LOG.md'      = "# Log`n`n## $today`n- Repo initialized.`n"
+    'TODO.md'     = "# TODO`n`n- [ ] Define first task`n"
+    'HANDOVER.md' = "# Handover`n`nNothing to hand over yet.`n"
+}
+
+foreach ($name in $files.Keys) {
+    $path = Join-Path $PSScriptRoot $name
+    if (-not (Test-Path $path)) {
+        Write-Host "$name not found - creating template." -ForegroundColor Yellow
+        Set-Content -Path $path -Value $files[$name] -NoNewline:$false
+    }
+    Write-Section $name
+    Get-Content $path | Write-Host
+}
+
+Write-Section "Next step"
+Write-Host "Paste the sections above to Claude (or just ask in this session) and say:" -ForegroundColor Cyan
+Write-Host "  'Based on TODO.md, LOG.md and HANDOVER.md, what should today's ($today) todo list be?'" -ForegroundColor Cyan
