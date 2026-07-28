@@ -1,7 +1,8 @@
 <#
   startup.ps1
   Run at the beginning of a work session:
-    0. Verify/install the "openspec" CLI and the "grill-me" skill (mattpocock-skills plugin).
+    0. Verify the "grill-me" and "openspec" skills are present (they are bundled inside this
+       template under .claude/skills/, not installed separately per-project).
     1. Pull the repo, then print README.md / LOG.md / TODO.md / HANDOVER.md.
   Usage:  .\startup.ps1
 #>
@@ -15,46 +16,39 @@ function Write-Section($title) {
 }
 
 # ---------------------------------------------------------------------------
-# 0. Verify tooling
+# 0. Verify bundled skills (grill-me + openspec live inside .claude/skills/,
+#    they ship WITH this template - nothing to install per-project).
 # ---------------------------------------------------------------------------
-Write-Section "0. Checking required tools"
+Write-Section "0. Checking bundled skills"
 
-# openspec (npm package @fission-ai/openspec)
-$openspecCmd = Get-Command openspec -ErrorAction SilentlyContinue
-if (-not $openspecCmd) {
-    Write-Host "openspec not found. Installing @fission-ai/openspec globally..." -ForegroundColor Yellow
-    $npmCmd = Get-Command npm -ErrorAction SilentlyContinue
-    if ($npmCmd) {
-        npm install -g @fission-ai/openspec@latest
-        $openspecCmd = Get-Command openspec -ErrorAction SilentlyContinue
-        if ($openspecCmd) {
-            Write-Host "openspec installed: $($openspecCmd.Source)" -ForegroundColor Green
-        } else {
-            Write-Host "WARNING: openspec install ran but the command still isn't on PATH. You may need a new shell." -ForegroundColor Red
-        }
-    } else {
-        Write-Host "WARNING: npm not found on PATH. Install Node.js, then run: npm install -g @fission-ai/openspec@latest" -ForegroundColor Red
-    }
+$skillsDir = Join-Path $PSScriptRoot '.claude\skills'
+
+# grill-me depends on the sibling "grilling" skill to actually run /grilling.
+$grillMeOk = (Test-Path (Join-Path $skillsDir 'grill-me\SKILL.md')) -and (Test-Path (Join-Path $skillsDir 'grilling\SKILL.md'))
+if ($grillMeOk) {
+    Write-Host "grill-me: OK (bundled at .claude/skills/grill-me + grilling)" -ForegroundColor Green
 } else {
-    Write-Host "openspec: OK ($($openspecCmd.Source))" -ForegroundColor Green
+    Write-Host "MISSING: grill-me/grilling skill files under .claude/skills/ - this template checkout is incomplete." -ForegroundColor Red
+    Write-Host "  Restore from https://github.com/mattpocock/skills (skills/productivity/grill-me and grilling)." -ForegroundColor Red
 }
 
-# grill-me skill (part of the mattpocock-skills Claude Code plugin)
-$claudeCmd = Get-Command claude -ErrorAction SilentlyContinue
-if ($claudeCmd) {
-    $pluginList = claude plugin list 2>&1 | Out-String
-    if ($pluginList -notmatch 'mattpocock-skills') {
-        Write-Host "grill-me skill not found. Installing mattpocock-skills plugin..." -ForegroundColor Yellow
-        claude plugin marketplace add mattpocock/skills
-        claude plugin install mattpocock-skills@mattpocock
-    } else {
-        Write-Host "grill-me (mattpocock-skills): OK" -ForegroundColor Green
-    }
+# openspec skills + slash commands (scaffolded once via `openspec init --tools claude`)
+$openspecSkills = Get-ChildItem -Path $skillsDir -Directory -Filter 'openspec-*' -ErrorAction SilentlyContinue
+if ($openspecSkills) {
+    Write-Host "openspec: OK ($($openspecSkills.Count) skills bundled at .claude/skills/openspec-*)" -ForegroundColor Green
 } else {
-    Write-Host "WARNING: 'claude' CLI not found on PATH - cannot verify/install the grill-me skill automatically." -ForegroundColor Red
-    Write-Host "  From inside Claude Code, run:" -ForegroundColor Red
-    Write-Host "    /plugin marketplace add mattpocock/skills" -ForegroundColor Red
-    Write-Host "    /plugin install mattpocock-skills@mattpocock" -ForegroundColor Red
+    Write-Host "MISSING: openspec skills under .claude/skills/ - this template checkout is incomplete." -ForegroundColor Red
+    Write-Host "  Regenerate with: openspec init --tools claude (requires the openspec CLI, see below)." -ForegroundColor Red
+}
+
+# The openspec CLI itself is optional - only needed for running `openspec` terminal
+# commands (list/view/archive/...). The bundled skills above work without it.
+$openspecCmd = Get-Command openspec -ErrorAction SilentlyContinue
+if ($openspecCmd) {
+    Write-Host "openspec CLI: OK ($($openspecCmd.Source))" -ForegroundColor Green
+} else {
+    Write-Host "openspec CLI not on PATH (optional - only needed for 'openspec' terminal commands)." -ForegroundColor Yellow
+    Write-Host "  Install with: npm install -g @fission-ai/openspec@latest" -ForegroundColor Yellow
 }
 
 # ---------------------------------------------------------------------------
