@@ -83,10 +83,10 @@ Write-Section "Reading project files"
 $today = Get-Date -Format 'yyyy-MM-dd'
 
 $files = @{
-    'README.md'   = "# Project`n`nTODO: describe this project.`n"
-    'LOG.md'      = "# Log`n`n## $today`n- Repo initialized.`n"
-    'TODO.md'     = "# TODO`n`n- [ ] Define first task`n"
-    'HANDOVER.md' = "# Handover`n`nNothing to hand over yet.`n"
+    'README.md'   = "<!--`n用途:專案總覽與說明文件,靜態內容,由人工維護。`n時機:任何時候查閱皆可;內容變動時手動更新,startup.ps1 只負責讀取顯示,ending.ps1 不會檢查此檔案。`n-->`n`n# Project`n`nTODO: describe this project.`n"
+    'LOG.md'      = "<!--`n用途:依日期記錄每次工作階段實際完成的內容(工作日誌)。`n時機:`n  - startup.ps1:於開始工作時讀取並顯示,讓你了解先前進度。`n  - session 進行中/結束前:手動新增當天的 `"## YYYY-MM-DD`" 段落與條列內容。`n  - ending.ps1:檢查今天是否已有對應日期的段落,若無則提醒補上再 commit。`n-->`n`n# Log`n`n## $today`n- Repo initialized.`n"
+    'TODO.md'     = "<!--`n用途:待辦事項清單,以 `"- [ ]`"(未完成)/ `"- [x]`"(已完成) 標記進度。`n時機:`n  - startup.ps1:開始工作時讀取,用來協助產生「今天要做什麼」的計畫。`n  - 工作過程中:隨時勾選已完成項目、新增新項目。`n  - ending.ps1:結束時解析勾選狀態,比對是否與今天的 git 變更/LOG.md 一致,不一致會提出警告。`n-->`n`n# TODO`n`n- [ ] Define first task`n"
+    'HANDOVER.md' = "<!--`n用途:交接說明,記錄目前進度、尚未完成的事項、下次接手(或下次 session)需要注意的地方。`n時機:`n  - startup.ps1:開始工作時讀取,作為銜接上次進度的依據。`n  - ending.ps1:結束時提醒你在 commit/push 前更新此檔案,內容不會被腳本自動檢查或修改。`n-->`n`n# Handover`n`nNothing to hand over yet.`n"
 }
 
 foreach ($name in $files.Keys) {
